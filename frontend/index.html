@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier AI — Personalized Outfit Recommendation System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-title">Atelier AI</div>
+          <div class="brand-sub">Personalized Wardrobe &amp; Multi-Agent Stylist</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Main navigation">
+        <button class="nav-tab active" data-tab="studio">Outfit Studio</button>
+        <button class="nav-tab" data-tab="wardrobe">
+          My Wardrobe <span class="nav-badge" id="nav-wardrobe-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="lookbook">
+          Lookbook &amp; Logs <span class="nav-badge" id="nav-saved-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="profile">Style Profile</button>
+      </nav>
+
+      <div style="display:flex; align-items:center; gap:8px;">
+        <button class="btn btn-secondary btn-sm" id="btn-open-arch" type="button" title="View system architecture & API spec">Architecture</button>
+        <div class="agent-status-pill" id="agent-status-pill" title="Three specialized AI agents online">
+          <span class="status-dot"></span>
+          <span id="agent-status-text">3 AI Agents Ready</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- TAB 1: OUTFIT STUDIO -->
+    <section id="tab-studio" class="tab-panel active">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Outfit Studio</h1>
+          <p class="page-desc">Set your occasion and weather — three specialized AI agents plan, harmonize, and audit looks from your available wardrobe.</p>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <!-- Controls Panel -->
+        <aside class="studio-controls">
+          <div class="card">
+            <h2 class="card-title">1. Occasion</h2>
+            <div class="chip-group field" id="occasion-chips">
+              <button class="chip active" data-occasion="casual">Casual</button>
+              <button class="chip" data-occasion="work">Work</button>
+              <button class="chip" data-occasion="formal">Formal</button>
+              <button class="chip" data-occasion="date">Date Night</button>
+              <button class="chip" data-occasion="party">Party</button>
+              <button class="chip" data-occasion="travel">Travel</button>
+              <button class="chip" data-occasion="workout">Workout</button>
+            </div>
+
+            <h2 class="card-title" style="margin-top: 18px;">2. Weather Context</h2>
+            <div class="weather-row">
+              <input class="input" id="weather-city" type="text" placeholder="City (e.g. Tokyo, London)" />
+              <button class="btn btn-secondary btn-sm" id="btn-fetch-weather" type="button">Live</button>
+            </div>
+            <div id="weather-feedback" style="font-size: 11.5px; color: var(--ink-muted); margin-bottom: 10px; display: none;"></div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>Temperature</span>
+                <span class="temp-display" id="temp-display">18°C</span>
+              </div>
+              <input class="range-slider" id="temp-slider" type="range" min="-5" max="38" step="1" value="18" />
+            </div>
+
+            <div class="chip-group field" id="condition-chips">
+              <button class="chip" data-condition="sunny">Sunny</button>
+              <button class="chip active" data-condition="mild">Mild</button>
+              <button class="chip" data-condition="cloudy">Cloudy</button>
+              <button class="chip" data-condition="rainy">Rainy</button>
+              <button class="chip" data-condition="windy">Windy</button>
+              <button class="chip" data-condition="cold">Cold</button>
+              <button class="chip" data-condition="hot">Hot</button>
+            </div>
+
+            <h2 class="card-title" style="margin-top: 18px;">3. Styling Direction</h2>
+            <div class="field">
+              <div class="field-label"><span>Must-include item (optional)</span></div>
+              <select class="select" id="lock-item-select">
+                <option value="">+ Lock a wardrobe piece...</option>
+              </select>
+              <div class="locked-list" id="locked-list"></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>Mood / natural-language prompt</span></div>
+              <textarea class="textarea" id="user-prompt" placeholder="e.g., Sharp for a client dinner, light rain outside, avoid black..."></textarea>
+            </div>
+
+            <label class="toggle-line">
+              <input type="checkbox" id="include-laundry" />
+              <span>Include items currently in laundry</span>
+            </label>
+
+            <button class="btn btn-accent btn-lg" id="btn-recommend" type="button">
+              <span>Run AI Styling Agents</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Results Area -->
+        <div>
+          <div id="pipeline-container"></div>
+          <div id="recommendations-container">
+            <div class="empty-state">
+              <div class="empty-icon">✦</div>
+              <h3 class="empty-title">Ready to curate today's look</h3>
+              <p class="empty-desc">Choose an occasion and weather profile, then let the <strong>Wardrobe Manager</strong>, <strong>Outfit Planner</strong>, and <strong>Suitability Critic</strong> agents collaborate on your top 3 recommendations.</p>
+              <button class="btn btn-primary" id="btn-empty-recommend" type="button">Generate Outfits Now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MY WARDROBE -->
+    <section id="tab-wardrobe" class="tab-panel">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">My Wardrobe</h1>
+          <p class="page-desc">Manage clothing items, track laundry status, wear counts, and add new pieces with natural language.</p>
+        </div>
+        <button class="btn btn-primary" id="btn-add-item" type="button">+ Add Item</button>
+      </div>
+
+      <div class="quick-add-bar">
+        <span style="font-size: 13px; font-weight: 600; color: var(--accent);">AI Quick-Add</span>
+        <input class="input" id="quick-add-input" type="text" placeholder="Describe a piece, e.g. 'navy wool overcoat for formal winter nights'..." />
+        <button class="btn btn-secondary btn-sm" id="btn-quick-add" type="button">Parse &amp; Prefill</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group" id="wardrobe-cat-filters">
+          <button class="chip active" data-cat="all">All</button>
+          <button class="chip" data-cat="top">Tops</button>
+          <button class="chip" data-cat="bottom">Bottoms</button>
+          <button class="chip" data-cat="outerwear">Outerwear</button>
+          <button class="chip" data-cat="dress">Dresses</button>
+          <button class="chip" data-cat="footwear">Footwear</button>
+          <button class="chip" data-cat="accessory">Accessories</button>
+        </div>
+        <div class="filter-right">
+          <button class="chip" id="filter-favorites" type="button">★ Favorites</button>
+          <button class="chip" id="filter-laundry" type="button">In Laundry</button>
+          <input class="input search-input" id="wardrobe-search" type="search" placeholder="Search name, color, fabric..." />
+        </div>
+      </div>
+
+      <div class="wardrobe-grid" id="wardrobe-grid"></div>
+    </section>
+
+    <!-- TAB 3: LOOKBOOK & LOGS -->
+    <section id="tab-lookbook" class="tab-panel">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Lookbook &amp; Agent Logs</h1>
+          <p class="page-desc">Your saved outfits, wear history, and an auditable trace of every multi-agent recommendation run.</p>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div>
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h2 class="card-title" style="margin:0;">Saved Outfits</h2>
+              <button class="chip" id="saved-fav-toggle" type="button">★ Favorites only</button>
+            </div>
+            <div id="saved-outfits-list"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h2 class="card-title">AI Agent Execution History</h2>
+            <div id="agent-logs-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: STYLE PROFILE -->
+    <section id="tab-profile" class="tab-panel">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Style Profile &amp; Wardrobe Health</h1>
+          <p class="page-desc">Personalize how agents rank outfits and review automated gap analysis from the Wardrobe Manager Agent.</p>
+        </div>
+      </div>
+
+      <div class="profile-grid">
+        <div class="card">
+          <h2 class="card-title">Personal Preferences</h2>
+          <form id="prefs-form">
+            <div class="form-grid-2">
+              <div class="field">
+                <label class="field-label" for="pref-name">Your Name</label>
+                <input class="input" id="pref-name" type="text" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="pref-city">Default City</label>
+                <input class="input" id="pref-city" type="text" />
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label class="field-label" for="pref-style">Style Profile</label>
+                <select class="select" id="pref-style">
+                  <option value="smart-casual">Smart Casual</option>
+                  <option value="minimalist">Minimalist</option>
+                  <option value="classic">Classic</option>
+                  <option value="streetwear">Streetwear</option>
+                  <option value="sporty">Sporty</option>
+                  <option value="bohemian">Bohemian</option>
+                  <option value="preppy">Preppy</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="pref-fit">Fit Preference</label>
+                <select class="select" id="pref-fit">
+                  <option value="tailored">Tailored</option>
+                  <option value="relaxed">Relaxed</option>
+                  <option value="slim">Slim</option>
+                  <option value="oversized">Oversized</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label class="field-label">
+                  <span>Comfort Priority</span>
+                  <span id="comfort-val">3/5</span>
+                </label>
+                <input class="range-slider" id="pref-comfort" type="range" min="1" max="5" step="1" value="3" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="pref-unit">Temperature Unit</label>
+                <select class="select" id="pref-unit">
+                  <option value="C">Celsius (°C)</option>
+                  <option value="F">Fahrenheit (°F)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>Preferred Colors</span></div>
+              <div class="color-swatch-grid" id="pref-colors-grid"></div>
+            </div>
+
+            <div class="field">
+              <div class="field-label"><span>Avoided Colors</span></div>
+              <div class="color-swatch-grid" id="avoid-colors-grid"></div>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="pref-rules">Custom Styling Rules</label>
+              <textarea class="textarea" id="pref-rules" placeholder="e.g., Prefer natural fabrics, always balance relaxed silhouettes..."></textarea>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Save Preferences</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">Wardrobe Health &amp; Gap Analysis</h2>
+          <div id="health-analysis-container"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Item Add/Edit Modal -->
+  <div class="modal-backdrop" id="item-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">Add Wardrobe Item</h2>
+        <button class="btn btn-ghost" id="btn-close-modal" type="button">✕</button>
+      </div>
+      <form id="item-form">
+        <input type="hidden" id="item-id" />
+        <div class="field">
+          <label class="field-label" for="item-name">Item Name *</label>
+          <input class="input" id="item-name" required placeholder="e.g. Navy Merino Crewneck Sweater" />
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="item-category">Category</label>
+            <select class="select" id="item-category">
+              <option value="top">Top</option>
+              <option value="bottom">Bottom</option>
+              <option value="outerwear">Outerwear</option>
+              <option value="dress">Dress / One-Piece</option>
+              <option value="footwear">Footwear</option>
+              <option value="accessory">Accessory</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="item-subcategory">Subcategory</label>
+            <select class="select" id="item-subcategory">
+              <option value="shirt">Shirt</option>
+              <option value="t-shirt">T-Shirt</option>
+              <option value="sweater">Sweater / Knit</option>
+              <option value="trousers">Trousers</option>
+              <option value="chinos">Chinos</option>
+              <option value="jeans">Jeans</option>
+              <option value="joggers">Joggers / Shorts</option>
+              <option value="skirt">Skirt</option>
+              <option value="coat">Overcoat / Coat</option>
+              <option value="trench">Trench</option>
+              <option value="blazer">Blazer</option>
+              <option value="jacket">Jacket / Overshirt</option>
+              <option value="dress">Dress</option>
+              <option value="sneakers">Sneakers</option>
+              <option value="boots">Boots</option>
+              <option value="loafers">Loafers / Dress Shoes</option>
+              <option value="athletic">Athletic</option>
+              <option value="belt">Belt</option>
+              <option value="watch">Watch</option>
+              <option value="scarf">Scarf</option>
+              <option value="sunglasses">Sunglasses</option>
+              <option value="bag">Bag</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="item-color">Primary Color</label>
+            <input class="input" id="item-color" placeholder="e.g. navy, sage, camel" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="item-hex">Swatch Color</label>
+            <input class="input" id="item-hex" type="color" value="#24344D" style="height: 39px; padding: 3px;" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="item-fabric">Fabric</label>
+            <select class="select" id="item-fabric">
+              <option value="cotton">Cotton</option>
+              <option value="wool">Wool / Merino</option>
+              <option value="linen">Linen</option>
+              <option value="denim">Denim</option>
+              <option value="leather">Leather</option>
+              <option value="suede">Suede</option>
+              <option value="silk">Silk</option>
+              <option value="technical">Technical / Waterproof</option>
+              <option value="cashmere">Cashmere</option>
+              <option value="metal">Metal</option>
+              <option value="acetate">Acetate</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="item-pattern">Pattern</label>
+            <select class="select" id="item-pattern">
+              <option value="solid">Solid</option>
+              <option value="striped">Striped</option>
+              <option value="plaid">Plaid / Check</option>
+              <option value="textured">Textured / Knit</option>
+              <option value="floral">Floral</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label"><span>Formality</span><span id="item-formality-val">3/5</span></label>
+            <input class="range-slider" id="item-formality" type="range" min="1" max="5" value="3" />
+          </div>
+          <div class="field">
+            <label class="field-label"><span>Warmth</span><span id="item-warmth-val">2/5</span></label>
+            <input class="range-slider" id="item-warmth" type="range" min="1" max="5" value="2" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>Occasions</span></div>
+          <div class="chip-group" id="modal-occasions"></div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>Weather Suitability</span></div>
+          <div class="chip-group" id="modal-weather"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="item-brand">Brand (optional)</label>
+            <input class="input" id="item-brand" placeholder="e.g. COS, Uniqlo" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="item-photo">Photo Upload (optional)</label>
+            <input class="input" id="item-photo" type="file" accept="image/*" style="padding: 6px;" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="item-notes">Notes</label>
+          <input class="input" id="item-notes" placeholder="Fit, styling tip, care note..." />
+        </div>
+
+        <div style="display:flex; gap:18px;">
+          <label class="toggle-line" style="margin:0;">
+            <input type="checkbox" id="item-clean" checked />
+            <span>Clean &amp; ready to wear</span>
+          </label>
+          <label class="toggle-line" style="margin:0;">
+            <input type="checkbox" id="item-favorite" />
+            <span>Favorite piece</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btn-cancel-modal" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- System Architecture Modal (Recruiter / Engineering Overview) -->
+  <div class="modal-backdrop" id="arch-modal">
+    <div class="modal" style="max-width:680px;" role="dialog" aria-modal="true" aria-labelledby="arch-modal-title">
+      <div class="modal-header">
+        <h2 class="modal-title" id="arch-modal-title">System Architecture</h2>
+        <button class="btn btn-ghost" id="btn-close-arch" type="button">✕</button>
+      </div>
+      <div id="arch-modal-body" style="font-size:13.5px;"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
